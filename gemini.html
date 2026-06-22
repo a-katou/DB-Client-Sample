@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DBクライアントシステム - フル機能修正版</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+    <datalist id="columnSuggestions"></datalist>
+
+    <div class="app-container">
+        <header class="app-header">
+            <h1>Database Client Dashboard</h1>
+        </header>
+
+        <div class="app-main">
+            
+            <div class="left-pane-restore-bar" id="leftPaneRestoreBar">
+                <span id="restoreBarArrow">◀</span>
+            </div>
+
+            <aside class="left-pane" id="leftPane">
+                <div class="pane-header">
+                    <div class="pane-title">Navigation / Tables</div>
+                </div>
+                <div class="tree-content" id="asyncTreeContainer">
+                    <div class="tree-loading">データベースを取得中...</div>
+                </div>
+            </aside>
+
+            <div class="resizer-x" id="paneResizerX"></div>
+
+            <main class="right-pane">
+                
+                <button type="button" class="btn-toggle-condition" id="btnToggleSearchArea">✖ 検索条件を隠す</button>
+
+                <section class="search-condition-area" id="searchConditionArea">
+                    <div class="filter-header-row">
+                        <div class="filter-header-title" id="currentTableLabel">Filter Rules (テーブル未選択)</div>
+                    </div>
+
+                    <div id="filterRowsContainer"></div>
+
+                    <div class="filter-actions">
+                        <div class="clipboard-group">
+                            <button type="button" class="btn-clipboard" id="btnCopyToClipboard">クリップボードにコピー</button>
+                            <button type="button" class="btn-clipboard" id="btnPasteFromClipboard">クリップボードから貼付</button>
+                        </div>
+                        <button type="button" class="btn-search" id="btnExecuteQuery">クエリ実行 (Run)</button>
+                    </div>
+                </section>
+
+                <div class="resizer-y" id="paneResizerY"></div>
+
+                <section class="search-result-area">
+                    <div class="result-header-row">
+                        <h2 class="result-title" id="resultGridTitle">Result: (クエリ未実行)</h2>
+                    </div>
+                    
+                    <div class="table-wrapper" id="scrollContainer">
+                        <div class="flex-table" id="myServerTable">
+                            <div class="flex-thead" id="tableHeaderContainer"></div>
+                            <div class="flex-tbody" id="tableBodyContainer"></div>
+                        </div>
+                        <div id="scrollStatus" class="scroll-status">テーブル名を選択してクエリを実行してください。</div>
+                    </div>
+                    
+                </section>
+            </main>
+        </div>
+    </div>
+
+    <script src="js/ServerAPI.js"></script>
+    <script src="js/AppState.js"></script>
+    <script src="js/LayoutResizer.js"></script>
+    <script src="js/QueryBuilder.js"></script>
+    <script src="js/AsyncTreeManager.js"></script>
+    <script src="js/DynamicServerGrid.js"></script>
+    <script src="js/main.js"></script>
+</body>
+</html>
