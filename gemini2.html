@@ -1,0 +1,1139 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DBクライアント風システム - 完全版 (モーダルフッター統一)</title>
+    
+    <!-- 1. 既存のスタイルシート -->
+    <link rel="stylesheet" href="css/style.css">
+    
+    <!-- 2. CodeMirror のスタイルとテーマ (CDN) -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/codemirror.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/theme/dracula.min.css">
+    <!-- Linter用のCSSスタイルシート -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/addon/lint/lint.min.css">
+
+    <style>
+        /* --------------------------------------------------
+         * 全体レイアウト（画面全体を固定）
+         * -------------------------------------------------- */
+        html, body {
+            margin: 0;
+            padding: 0;
+            height: 100%;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f5f6f7;
+            color: #333;
+            overflow: hidden;
+        }
+
+        .app-container {
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+        }
+
+        /* 1. 画面上部ヘッダー */
+        .app-header {
+            height: 48px;
+            background-color: #2c3e50;
+            color: #fff;
+            display: flex;
+            align-items: center;
+            padding: 0 20px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+            z-index: 100;
+        }
+        .app-header h1 {
+            margin: 0;
+            font-size: 16px;
+            font-weight: 600;
+            letter-spacing: 0.5px;
+        }
+
+        /* メイン領域 */
+        .app-main {
+            display: flex;
+            flex: 1;
+            height: calc(100vh - 48px);
+            overflow: hidden;
+        }
+
+        /* 2. 画面左：ツリー表示用ペイン */
+        .left-pane {
+            width: 260px;
+            background-color: #ffffff;
+            border-right: 1px solid #d1d5db;
+            display: flex;
+            flex-direction: column;
+            flex-shrink: 0;
+        }
+        .pane-title {
+            padding: 10px 15px;
+            font-size: 12px;
+            font-weight: bold;
+            color: #6b7280;
+            text-transform: uppercase;
+            border-bottom: 1px solid #e5e7eb;
+            background-color: #f9fafb;
+        }
+        .tree-content {
+            flex: 1;
+            padding: 15px;
+            overflow-y: auto;
+            font-size: 14px;
+        }
+        .tree-item { padding: 6px 0 6px 15px; cursor: pointer; color: #4b5563; }
+        .tree-item:hover { color: #2563eb; background-color: #f3f4f6; border-radius: 4px; }
+
+        /* 画面右：メインコンテンツ */
+        .right-pane {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            background-color: #f3f4f6;
+        }
+
+        /* --------------------------------------------------
+         * 3. 右ペイン上部：検索条件エリア（最下部ボタン固定）
+         * -------------------------------------------------- */
+        .search-condition-area {
+            background-color: #ffffff;
+            border-bottom: 1px solid #d1d5db;
+            flex-shrink: 0;
+            max-height: 40vh; 
+            display: flex;
+            flex-direction: column;
+            padding: 0; 
+        }
+
+        #filterRowsContainer {
+            flex: 1;
+            overflow-y: auto;
+            padding: 20px 20px 10px 20px;
+        }
+        
+        .filter-row {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+        .filter-row:last-child {
+            margin-bottom: 0;
+        }
+
+        .filter-row select, .filter-row input {
+            padding: 6px 10px;
+            border: 1px solid #cbd5e1;
+            border-radius: 4px;
+            font-size: 14px;
+            box-sizing: border-box;
+        }
+
+        .select-column { width: 160px; }
+        .input-value { width: 220px; flex-grow: 0; }
+        .select-operator { width: 140px; }
+
+        .btn-icon {
+            padding: 6px 12px;
+            border: none;
+            border-radius: 4px;
+            font-size: 14px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: background 0.1s;
+        }
+        .btn-add { background-color: #e2e8f0; color: #1e293b; }
+        .btn-add:hover { background-color: #cbd5e1; }
+        
+        .btn-delete { background-color: #fee2e2; color: #ef4444; }
+        .btn-delete:hover { background-color: #fca5a5; }
+        
+        .filter-row:only-child .btn-delete {
+            opacity: 0.4;
+            pointer-events: none;
+        }
+
+        .filter-actions {
+            background-color: #ffffff;
+            padding: 10px 20px 15px 20px;
+            border-top: 1px dashed #e2e8f0; 
+            display: flex;
+            justify-content: flex-end;
+            flex-shrink: 0; 
+        }
+        .btn-search {
+            padding: 8px 24px;
+            background-color: #2563eb;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            font-size: 14px;
+            cursor: pointer;
+            font-weight: 600;
+            box-shadow: 0 2px 4px rgba(37,99,235,0.2);
+            white-space: nowrap;
+        }
+        .btn-search:hover { background-color: #1d4ed8; }
+
+        /* --------------------------------------------------
+         * 4. 右ペイン下部：検索結果（完璧なFlexテーブル）
+         * -------------------------------------------------- */
+        .search-result-area {
+            flex: 1;
+            padding: 20px;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        .result-title-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .result-title {
+            font-size: 14px;
+            font-weight: 600;
+            color: #374151;
+            margin: 0;
+        }
+        
+        .result-actions {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+        }
+        .btn-create {
+            padding: 6px 14px;
+            background-color: #10b981;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            font-size: 13px;
+            cursor: pointer;
+            font-weight: 600;
+            box-shadow: 0 2px 4px rgba(16,185,129,0.2);
+        }
+        .btn-create:hover { background-color: #059669; }
+
+        .btn-secondary-action {
+            padding: 6px 12px;
+            background-color: #ffffff;
+            color: #4b5563;
+            border: 1px solid #d1d5db;
+            border-radius: 4px;
+            font-size: 13px;
+            cursor: pointer;
+            font-weight: 500;
+            transition: background 0.1s, color 0.1s;
+        }
+        .btn-secondary-action:hover {
+            background-color: #f9fafb;
+            color: #1f2937;
+            border-color: #9ca3af;
+        }
+
+        .table-wrapper {
+            flex: 1;
+            overflow-y: auto;     
+            overflow-x: auto;     
+            position: relative;   
+            background: #fff;
+            border-radius: 6px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+            border: 1px solid #d1d5db;
+        }
+        
+        .flex-table {
+            display: flex;
+            flex-direction: column;
+            width: max-content;   
+            min-width: 100%;
+        }
+        .flex-thead {
+            display: flex;
+            flex-direction: column;
+            position: sticky !important; 
+            top: 0;                      
+            z-index: 10;                 
+        }
+        .flex-tbody { display: flex; flex-direction: column; }
+        .flex-tr { display: flex; width: 100%; cursor: pointer; }
+        .flex-tr:hover .flex-td { background-color: #f8fafc; }
+        
+        .flex-th, .flex-td {
+            padding: 10px 12px;
+            text-align: left;
+            box-sizing: border-box;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            border-right: 1px solid #e5e7eb;
+            border-bottom: 1px solid #e5e7eb;
+            flex-grow: 0;
+            flex-shrink: 0; 
+        }
+        .flex-th {
+            background-color: #f8fafc;   
+            color: #475569;
+            font-weight: 600;
+            position: relative;
+            cursor: pointer;
+            -webkit-user-select: none; user-select: none;
+        }
+        .flex-td { background: #fff; font-size: 14px; }
+        .flex-th.is-dragging { cursor: grabbing !important; background-color: #f1f5f9 !important; opacity: 0.7; }
+        .flex-table.move-active, .flex-table.move-active .flex-th, .flex-table.move-active .flex-td { cursor: grabbing !important; }
+
+        .resizer {
+            position: absolute; right: 0; top: 0; height: 100%; width: 6px; background: transparent; cursor: col-resize; z-index: 15;
+        }
+        .resizer:hover, .resizer.resizing { background: #3b82f6; width: 4px; }
+        .flex-th.drag-over { border-left: 3px solid #3b82f6; background-color: #eff6ff; }
+        .flex-th[data-field]::after { content: " ⇅"; color: #cbd5e1; font-size: 0.8em; }
+        .flex-th.sort-asc::after { content: " ▲"; color: #3b82f6; }
+        .flex-th.sort-desc::after { content: " ▼"; color: #3b82f6; }
+
+        .scroll-status {
+            text-align: center;
+            padding: 12px;
+            font-size: 13px;
+            color: #6b7280;
+            background: #fff;
+            border-top: 1px solid #e5e7eb;
+            border-bottom: 1px solid #e5e7eb;
+        }
+
+        /* --------------------------------------------------
+         * 5. CRUD詳細・編集モーダル専用スタイル
+         * -------------------------------------------------- */
+        .crud-modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.4);
+            display: none; 
+            justify-content: center;
+            align-items: center;
+            z-index: 9999;
+        }
+
+        .crud-modal-content {
+            background-color: #ffffff;
+            width: 620px; 
+            max-width: 90%;
+            max-height: 85vh;
+            border-radius: 8px;
+            box-shadow: 0 4px 24px rgba(0, 0, 0, 0.15);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            animation: crudModalFadeIn 0.15s ease-out;
+        }
+
+        @keyframes crudModalFadeIn {
+            from { transform: scale(0.96); opacity: 0; }
+            to { transform: scale(1); opacity: 1; }
+        }
+
+        .crud-modal-header {
+            padding: 14px 20px;
+            background-color: #f8f9fa;
+            border-bottom: 1px solid #e5e7eb;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .crud-modal-header h3 {
+            margin: 0;
+            font-size: 15px;
+            color: #1f2937;
+            font-weight: 600;
+        }
+
+        .crud-modal-close {
+            background: none;
+            border: none;
+            font-size: 22px;
+            cursor: pointer;
+            color: #9ca3af;
+            line-height: 1;
+        }
+        .crud-modal-close:hover { color: #4b5563; }
+
+        .crud-modal-body {
+            padding: 20px;
+            overflow-y: auto;
+            flex: 1;
+        }
+
+        .crud-form-group {
+            margin-bottom: 16px;
+        }
+
+        .crud-form-group label {
+            display: block;
+            margin-bottom: 6px;
+            font-weight: 600;
+            font-size: 13px;
+            color: #374151;
+        }
+
+        .crud-form-control {
+            width: 100%;
+            padding: 8px 12px;
+            font-size: 14px;
+            border: 1px solid #cbd5e1;
+            border-radius: 4px;
+            box-sizing: border-box;
+        }
+        .crud-form-control:focus {
+            border-color: #3b82f6;
+            outline: none;
+            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15);
+        }
+        .crud-form-control:disabled {
+            background-color: #f3f4f6;
+            color: #9ca3af;
+            cursor: not-allowed;
+        }
+
+        /* CodeMirror調整 */
+        .CodeMirror {
+            border: 1px solid #cbd5e1;
+            border-radius: 4px;
+            height: 320px; 
+            font-family: Consolas, Monaco, monospace;
+            font-size: 13px;
+        }
+
+        /* Linterの警告ツールチップの重ね合わせ順位の補正 */
+        .CodeMirror-lint-tooltip {
+            z-index: 10000;
+            font-family: sans-serif;
+            opacity: 0.95;
+        }
+
+        .crud-modal-footer {
+            padding: 14px 20px;
+            background-color: #f8f9fa;
+            border-top: 1px solid #e5e7eb;
+            display: flex;
+            justify-content: space-between;
+            align-items: center; /* 垂直方向の中央揃え */
+        }
+
+        .crud-btn {
+            padding: 8px 16px;
+            font-size: 13px;
+            font-weight: 600;
+            border-radius: 4px;
+            border: 1px solid transparent;
+            cursor: pointer;
+            transition: background-color 0.1s;
+        }
+        .crud-btn-success { background-color: #10b981; color: white; }
+        .crud-btn-success:hover { background-color: #059669; }
+        .crud-btn-danger { background-color: #ef4444; color: white; }
+        .crud-btn-danger:hover { background-color: #dc2626; }
+        .crud-btn-secondary { background-color: #9ca3af; color: white; }
+        .crud-btn-secondary:hover { background-color: #7b838f; }
+        
+        .crud-footer-right { display: flex; gap: 8px; }
+    </style>
+</head>
+<body>
+
+    <div class="app-container">
+        <header class="app-header">
+            <h1>Database Client Dashboard</h1>
+        </header>
+
+        <div class="app-main">
+            <aside class="left-pane">
+                <div class="pane-title">Navigation / Tables</div>
+                <div class="tree-content">
+                    <div class="tree-item">📁 schemas</div>
+                    <div class="tree-item"> └ 📄 staff_master</div>
+                    <div class="tree-item"> └ 📄 user_logs</div>
+                    <div class="tree-item"> └ 📄 order_details</div>
+                </div>
+            </aside>
+
+            <main class="right-pane">
+                <section class="search-condition-area">
+                    <div id="filterRowsContainer"></div>
+                    <div class="filter-actions">
+                        <button type="button" class="btn-search" id="btnExecuteQuery">クエリ実行 (Run)</button>
+                    </div>
+                </section>
+
+                <section class="search-result-area">
+                    <div class="result-title-bar">
+                        <h2 class="result-title">Result: staff_master</h2>
+                        <div class="result-actions">
+                            <button type="button" class="btn-secondary-action" id="btnExportJson">📥 エクスポート</button>
+                            <button type="button" class="btn-secondary-action" id="btnImportJson">📤 インポート</button>
+                            <input type="file" id="fileImportSelector" accept=".json" style="display: none;">
+                            <button type="button" class="btn-create" id="btnOpenCreateModal">+ 新規追加</button>
+                        </div>
+                    </div>
+                    
+                    <div class="table-wrapper" id="scrollContainer">
+                        <div class="flex-table" id="myServerTable">
+                            <div class="flex-thead">
+                                <div class="flex-tr">
+                                    <div class="flex-th" data-field="id" style="width: 80px;">ID</div>
+                                    <div class="flex-th" data-field="name" style="width: 250px;">名前</div>
+                                    <div class="flex-th" data-field="role" style="width: 180px;">役職</div>
+                                    <div class="flex-th" data-field="age" style="width: 100px;">年齢</div>
+                                </div>
+                            </div>
+                            <div class="flex-tbody"></div>
+                        </div>
+                        <div id="scrollStatus" class="scroll-status">データを読み込み中...</div>
+                    </div>
+                </section>
+            </main>
+        </div>
+    </div>
+
+    <!-- CRUD詳細・編集モーダルコンテナ -->
+    <div id="crudModal" class="crud-modal-overlay">
+        <div class="crud-modal-content">
+            <div class="crud-modal-header">
+                <h3 id="crudModalTitle">データ詳細 / 編集</h3>
+                <button type="button" id="btnCloseModal" class="crud-modal-close">&times;</button>
+            </div>
+            <div class="crud-modal-body">
+                <form id="crudForm" onsubmit="return false;">
+                    <div class="crud-form-group">
+                        <label for="field-id">ID (id)</label>
+                        <input type="text" id="field-id" class="crud-form-control" placeholder="新規作成時は自動生成（または直接入力）">
+                    </div>
+                    <div class="crud-form-group">
+                        <label for="field-json">ドキュメント詳細 (フルJSONデータソース)</label>
+                        <textarea id="field-json"></textarea>
+                        <small style="color: #6b7280; font-size: 11px; margin-top: 4px; display: block;">
+                            ※ リアルタイム構文チェック(Lint)が有効です。括弧・ダブルクォーテーションの自動補完も動作します。
+                        </small>
+                    </div>
+                </form>
+            </div>
+            <div class="crud-modal-footer">
+                <!-- 配置の一致を保つため、JSから「visibility: hidden」を制御して幅を維持します -->
+                <button type="button" id="btnDeleteRecord" class="crud-btn crud-btn-danger">削除</button>
+                <div class="crud-footer-right">
+                    <button type="button" id="btnCancelModal" class="crud-btn crud-btn-secondary">キャンセル</button>
+                    <button type="button" id="btnSaveRecord" class="crud-btn crud-btn-success">保存 (Upsert)</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- CodeMirror コア と JavaScript/JSON用JSファイル (CDN) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/codemirror.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/mode/javascript/javascript.min.js"></script>
+
+    <!-- リアルタイムLint機能用の依存スクリプト群 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jsonlint/1.6.0/jsonlint.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/addon/lint/lint.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/addon/lint/json-lint.min.js"></script>
+
+    <!-- 閉じ括弧・クォーテーション自動補完用アドオン -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/addon/edit/closebrackets.min.js"></script>
+
+    <script>
+        // --------------------------------------------------
+        // 動的フィルターマネージャー
+        // --------------------------------------------------
+        class QueryBuilder {
+            constructor(containerId) {
+                this.container = document.getElementById(containerId);
+                
+                this.columns = [
+                    { value: 'id', label: 'ID' },
+                    { value: 'name', label: '名前' },
+                    { value: 'role', label: '役職' },
+                    { value: 'age', label: '年齢' }
+                ];
+
+                this.operators = [
+                    { value: 'eq', label: 'と等しい (＝)' },
+                    { value: 'contains', label: 'を含む' },
+                    { value: 'starts', label: 'から始まる' },
+                    { value: 'ends', label: 'で終わる' },
+                    { value: 'gte', label: '以上 (≧)' },
+                    { value: 'gt', label: 'より大きい (＞)' },
+                    { value: 'lte', label: '以下 (≦)' },
+                    { value: 'lt', label: 'より小さい (＜)' }
+                ];
+
+                this.init();
+            }
+
+            init() {
+                this.addRow();
+            }
+
+            createRowElement() {
+                const row = document.createElement('div');
+                row.className = 'filter-row';
+
+                const colSelect = document.createElement('select');
+                colSelect.className = 'select-column';
+                this.columns.forEach(c => {
+                    const opt = new Option(c.label, c.value);
+                    colSelect.add(opt);
+                });
+
+                const valInput = document.createElement('input');
+                valInput.type = 'text';
+                valInput.className = 'input-value';
+                valInput.placeholder = '検索値を入力...';
+
+                const opSelect = document.createElement('select');
+                opSelect.className = 'select-operator';
+                this.operators.forEach(o => {
+                    const opt = new Option(o.label, o.value);
+                    opSelect.add(opt);
+                });
+
+                const addBtn = document.createElement('button');
+                addBtn.type = 'button';
+                addBtn.className = 'btn-icon btn-add';
+                addBtn.textContent = '＋';
+                addBtn.addEventListener('click', () => this.addRow(row));
+
+                const delBtn = document.createElement('button');
+                delBtn.type = 'button';
+                delBtn.className = 'btn-icon btn-delete';
+                delBtn.textContent = ' ー ';
+                delBtn.addEventListener('click', () => this.removeRow(row));
+
+                row.appendChild(colSelect);
+                row.appendChild(valInput);
+                row.appendChild(opSelect);
+                row.appendChild(addBtn);
+                row.appendChild(delBtn);
+
+                return row;
+            }
+
+            addRow(afterRow = null) {
+                const newRow = this.createRowElement();
+                if (afterRow && afterRow.nextSibling) {
+                    this.container.insertBefore(newRow, afterRow.nextSibling);
+                } else {
+                    this.container.appendChild(newRow);
+                }
+                newRow.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            }
+            removeRow(row) {
+                if (this.container.children.length > 1) {
+                    this.container.removeChild(row);
+                }
+            }
+
+            getFilters() {
+                const rows = this.container.querySelectorAll('.filter-row');
+                const filters = [];
+                rows.forEach(row => {
+                    const column = row.querySelector('.select-column').value;
+                    const operator = row.querySelector('.select-operator').value;
+                    const value = row.querySelector('.input-value').value.trim();
+                    
+                    if (value !== '') {
+                        filters.push({ column, operator, value });
+                    }
+                });
+                return filters;
+            }
+        }
+
+
+        // --------------------------------------------------
+        // Flex構造テーブルクラス
+        // --------------------------------------------------
+        class UltimateServerTable {
+            constructor({ tableId, wrapperId, statusId, perPage = 10, fetchData, onRowClick }) {
+                this.table = document.getElementById(tableId);
+                this.wrapper = document.getElementById(wrapperId);
+                this.statusEl = document.getElementById(statusId);
+                this.thead = this.table.querySelector('.flex-thead');
+                this.tbody = this.table.querySelector('.flex-tbody');
+                this.fetchData = fetchData;
+                this.onRowClick = onRowClick;
+
+                this.columnOrder = Array.from(this.thead.querySelectorAll('.flex-th'));
+                this.state = { page: 1, perPage: perPage, sortBy: null, sortOrder: null, hasMore: true, isLoading: false };
+                this.allItemsData = [];
+                this.init();
+            }
+
+            init() {
+                this.bindHeaderEvents();
+                this.bindScrollEvent();
+                this.enableResizableColumns(); 
+                this.load(true);
+            }
+
+            bindHeaderEvents() {
+                const ths = this.thead.querySelectorAll('.flex-th');
+                ths.forEach(th => {
+                    th.addEventListener('click', (e) => {
+                        if (e.target.classList.contains('resizer')) return;
+                        if (th.classList.contains('was-dragging')) {
+                            th.classList.remove('was-dragging');
+                            return; 
+                        }
+                        if (th.dataset.field) this.handleSort(th.dataset.field);
+                    });
+
+                    th.addEventListener('mousedown', (e) => {
+                        if (e.target.classList.contains('resizer')) return;
+                        if (e.button !== 0) return; 
+
+                        let isMoveStarted = false;
+                        const startX = e.pageX;
+                        let currentTargetTh = null;
+
+                        const onMouseMove = (moveEvent) => {
+                            moveEvent.preventDefault();
+                            if (!isMoveStarted && Math.abs(moveEvent.pageX - startX) > 5) {
+                                isMoveStarted = true;
+                                th.classList.add('is-dragging');
+                                this.table.classList.add('move-active'); 
+                            }
+                            if (!isMoveStarted) return;
+
+                            const elementMouseOver = document.elementFromPoint(moveEvent.clientX, moveEvent.clientY);
+                            const hoverTh = elementMouseOver ? elementMouseOver.closest('.flex-th') : null;
+                            ths.forEach(el => el.classList.remove('drag-over'));
+
+                            if (hoverTh && hoverTh !== th) {
+                                hoverTh.classList.add('drag-over');
+                                currentTargetTh = hoverTh;
+                            } else {
+                                currentTargetTh = null;
+                            }
+                        };
+
+                        const onMouseUp = () => {
+                            document.removeEventListener('mousemove', onMouseMove);
+                            document.removeEventListener('mouseup', onMouseUp);
+                            if (isMoveStarted) {
+                                th.classList.remove('is-dragging');
+                                this.table.classList.remove('move-active');
+                                th.classList.add('was-dragging'); 
+                                ths.forEach(el => el.classList.remove('drag-over'));
+                                if (currentTargetTh) this.swapColumns(th, currentTargetTh);
+                            }
+                        };
+                        document.addEventListener('mousemove', onMouseMove);
+                        document.addEventListener('mouseup', onMouseUp);
+                    });
+                });
+            }
+
+            handleSort(field) {
+                if (this.state.sortBy !== field) {
+                    this.state.sortBy = field;
+                    this.state.sortOrder = 'asc';
+                } else {
+                    if (this.state.sortOrder === 'asc') this.state.sortOrder = 'desc';
+                    else if (this.state.sortOrder === 'desc') { this.state.sortBy = null; this.state.sortOrder = null; }
+                }
+                this.load(true);
+            }
+
+            enableResizableColumns() {
+                const ths = this.thead.querySelectorAll('.flex-th');
+                ths.forEach(th => {
+                    const resizer = document.createElement('div');
+                    resizer.className = 'resizer';
+                    th.appendChild(resizer);
+
+                    resizer.addEventListener('mousedown', (e) => {
+                        e.preventDefault(); e.stopPropagation(); 
+                        resizer.classList.add('resizing');
+                        ths.forEach(el => { el.style.width = `${el.getBoundingClientRect().width}px`; });
+
+                        const startWidth = th.getBoundingClientRect().width;
+                        const startX = e.pageX;
+
+                        const onMouseMove = (moveEvent) => {
+                            const deltaX = moveEvent.pageX - startX;
+                            const newWidth = startWidth + deltaX;
+                            if (newWidth > 50) {
+                                th.style.width = `${newWidth}px`;
+                                this.syncBodyColumnWidths();
+                            }
+                        };
+                        const onMouseUp = () => {
+                            resizer.classList.remove('resizing');
+                            document.removeEventListener('mousemove', onMouseMove);
+                            document.removeEventListener('mouseup', onMouseUp);
+                        };
+                        document.addEventListener('mousemove', onMouseMove);
+                        document.addEventListener('mouseup', onMouseUp);
+                    });
+                });
+            }
+
+            syncBodyColumnWidths() {
+                const ths = this.thead.querySelectorAll('.flex-th');
+                const thWidths = Array.from(ths).map(th => th.style.width);
+                const rows = this.tbody.querySelectorAll('.flex-tr');
+                rows.forEach(row => {
+                    const tds = row.querySelectorAll('.flex-td');
+                    tds.forEach((td, index) => { if (thWidths[index]) td.style.width = thWidths[index]; });
+                });
+            }
+
+            bindScrollEvent() {
+                this.wrapper.addEventListener('scroll', () => {
+                    if (this.state.isLoading || !this.state.hasMore) return;
+                    const { scrollTop, scrollHeight, clientHeight } = this.wrapper;
+                    if (scrollHeight - scrollTop <= clientHeight + 20) {
+                        this.state.page++;
+                        this.load(false);
+                    }
+                });
+            }
+
+            swapColumns(fromTh, toTh) {
+                const currentThs = Array.from(this.thead.querySelectorAll('.flex-th'));
+                if (currentThs.indexOf(fromTh) < currentThs.indexOf(toTh)) toTh.after(fromTh);
+                else toTh.before(fromTh);
+                this.columnOrder = Array.from(this.thead.querySelectorAll('.flex-th'));
+                this.renderTable(this.allItemsData, true);
+            }
+
+            async load(isReset = false) {
+                if (this.state.isLoading) return;
+                this.state.isLoading = true;
+                this.statusEl.textContent = 'データを読み込み中...';
+                if (isReset) { this.state.page = 1; this.state.hasMore = true; this.allItemsData = []; }
+
+                try {
+                    const response = await this.fetchData({
+                        page: this.state.page, perPage: this.state.perPage, sortBy: this.state.sortBy, sortOrder: this.state.sortOrder
+                    });
+                    this.state.hasMore = this.state.page < response.totalPages;
+                    this.allItemsData = [...this.allItemsData, ...response.data];
+                    this.renderTable(response.data, isReset);
+                    this.updateStatus();
+                    this.updateHeaderStyles();
+                } catch (error) {
+                    this.statusEl.textContent = 'データの取得に失敗しました。';
+                } finally { this.state.isLoading = false; }
+            }
+
+            renderTable(data, isReset) {
+                if (isReset) this.tbody.innerHTML = '';
+                const ths = this.thead.querySelectorAll('.flex-th');
+                const thWidths = Array.from(ths).map(th => th.style.width || `${th.getBoundingClientRect().width}px`);
+
+                data.forEach(item => {
+                    const tr = document.createElement('div');
+                    tr.className = 'flex-tr';
+                    
+                    tr.addEventListener('click', () => {
+                        if (this.onRowClick) this.onRowClick(item);
+                    });
+
+                    this.columnOrder.forEach((th, index) => {
+                        const td = document.createElement('div');
+                        td.className = 'flex-td';
+                        td.style.width = thWidths[index];
+                        const field = th.dataset.field;
+                        td.textContent = item[field] !== undefined ? item[field] : '';
+                        tr.appendChild(td);
+                    });
+                    this.tbody.appendChild(tr);
+                });
+            }
+
+            updateStatus() { this.statusEl.textContent = !this.state.hasMore ? 'すべてのデータを読み込みました。' : 'スクロールしてさらに読み込む'; }
+            updateHeaderStyles() {
+                this.thead.querySelectorAll('.flex-th').forEach(th => {
+                    th.classList.remove('sort-asc', 'sort-desc');
+                    if (th.dataset.field === this.state.sortBy && this.state.sortOrder) {
+                        th.classList.add(this.state.sortOrder === 'asc' ? 'sort-asc' : 'sort-desc');
+                    }
+                });
+            }
+        }
+
+        // --------------------------------------------------
+        // アプリケーション初期化・連動
+        // --------------------------------------------------
+        const builder = new QueryBuilder('filterRowsContainer');
+        const roles = ['エンジニア', 'デザイナー', 'マネージャー', '人事', '営業'];
+        
+        let MOCK_SERVER_DATABASE = Array.from({ length: 200 }, (_, i) => ({
+            id: String(i + 1),
+            name: `スタッフ ${String.fromCharCode(65 + (i % 26))}-${i + 1}`,
+            role: roles[i % roles.length],
+            age: 22 + (i % 30),
+            _rid: `cosmos-rid-xyz-${i + 1}`,
+            _ts: 1710000000 + i,
+            internal_notes: "これは一覧には表示されないCosmosDB特有の詳細属性データです。"
+        }));
+
+        let currentTargetRecord = null;
+        let jsonEditorInstance = null;
+
+        function initJsonEditor() {
+            if (!jsonEditorInstance) {
+                jsonEditorInstance = CodeMirror.fromTextArea(document.getElementById('field-json'), {
+                    mode: { name: "javascript", json: true }, 
+                    lineNumbers: true,                       
+                    matchBrackets: true,                     
+                    tabSize: 4,                              
+                    indentUnit: 4,
+                    lineWrapping: true,                      
+                    theme: "dracula",
+                    lint: true,
+                    autoCloseBrackets: true
+                });
+            }
+        }
+
+        const table = new UltimateServerTable({
+            tableId: 'myServerTable',
+            wrapperId: 'scrollContainer',
+            statusId: 'scrollStatus',
+            perPage: 25,
+            fetchData: async function(params) {
+                return new Promise((resolve) => {
+                    setTimeout(() => {
+                        let processedData = [...MOCK_SERVER_DATABASE];
+
+                        const activeFilters = builder.getFilters();
+                        if (activeFilters.length > 0) {
+                            processedData = processedData.filter(item => {
+                                return activeFilters.every(f => {
+                                    const targetValue = String(item[f.column]).toLowerCase();
+                                    const queryValue = f.value.toLowerCase();
+
+                                    switch (f.operator) {
+                                        case 'eq': return targetValue === queryValue;
+                                        case 'contains': return targetValue.includes(queryValue);
+                                        case 'starts': return targetValue.startsWith(queryValue);
+                                        case 'ends': return targetValue.endsWith(queryValue);
+                                        case 'gte': return Number(targetValue) >= Number(queryValue);
+                                        case 'gt':  return Number(targetValue) >  Number(queryValue);
+                                        case 'lte': return Number(targetValue) <= Number(queryValue);
+                                        case 'lt':  return Number(targetValue) <  Number(queryValue);
+                                        default: return true;
+                                    }
+                                });
+                            });
+                        }
+
+                        if (params.sortBy && params.sortOrder) {
+                            processedData.sort((a, b) => {
+                                let valA = a[params.sortBy]; let valB = b[params.sortBy];
+                                if (!isNaN(valA) && !isNaN(valB)) {
+                                    return params.sortOrder === 'asc' ? valA - valB : valB - valA;
+                                }
+                                valA = String(valA); valB = String(valB);
+                                if (valA < valB) return params.sortOrder === 'asc' ? -1 : 1;
+                                if (valA > valB) return params.sortOrder === 'asc' ? 1 : -1;
+                                return 0;
+                            });
+                        }
+
+                        const startIndex = (params.page - 1) * params.perPage;
+                        resolve({
+                            data: processedData.slice(startIndex, startIndex + params.perPage),
+                            totalPages: Math.ceil(processedData.length / params.perPage)
+                        });
+                    }, 200);
+                });
+            },
+            onRowClick: function(record) {
+                currentTargetRecord = record;
+                openModal(record);
+            }
+        });
+
+        document.getElementById('btnExecuteQuery').addEventListener('click', () => {
+            table.load(true);
+        });
+
+        // JSONエクスポート機能
+        document.getElementById('btnExportJson').addEventListener('click', () => {
+            try {
+                const dataStr = JSON.stringify(MOCK_SERVER_DATABASE, null, 4);
+                const dataBlob = new Blob([dataStr], { type: 'application/json' });
+                
+                const url = URL.createObjectURL(dataBlob);
+                const tempLink = document.createElement('a');
+                tempLink.href = url;
+                tempLink.download = `exported_database_${Date.now()}.json`;
+                
+                document.body.appendChild(tempLink);
+                tempLink.click();
+                
+                document.body.removeChild(tempLink);
+                URL.revokeObjectURL(url);
+            } catch (err) {
+                alert('エクスポートに失敗しました: ' + err.message);
+            }
+        });
+
+        // インポート機能
+        const fileSelector = document.getElementById('fileImportSelector');
+        document.getElementById('btnImportJson').addEventListener('click', () => {
+            fileSelector.click();
+        });
+
+        fileSelector.addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(event) {
+                try {
+                    const parsedData = JSON.parse(event.target.result);
+                    if (!Array.isArray(parsedData)) {
+                        throw new Error('インポートするJSONのルート要素はオブジェクトの配列 [ {...}, {...} ] である必要があります。');
+                    }
+
+                    if (confirm(`ファイルから ${parsedData.length} 件のデータをインポート（上書きリロード）します。よろしいですか？`)) {
+                        MOCK_SERVER_DATABASE = parsedData;
+                        table.load(true); 
+                        alert('インポートが正常に完了しました。');
+                    }
+                } catch (err) {
+                    alert('JSONファイルの読み込み、またはパースに失敗しました。フォーマットを確認してください。\n' + err.message);
+                } finally {
+                    fileSelector.value = ''; 
+                }
+            };
+            reader.readAsText(file);
+        });
+
+
+        // --------------------------------------------------
+        // モーダル・CRUDダイアログ制御ロジック
+        // --------------------------------------------------
+        const modalOverlay = document.getElementById('crudModal');
+        const modalTitle = document.getElementById('crudModalTitle');
+        const fieldId = document.getElementById('field-id');
+        const btnDelete = document.getElementById('btnDeleteRecord');
+
+        function openModal(record = null) {
+            modalOverlay.style.display = 'flex';
+            initJsonEditor();
+
+            if (record) {
+                modalTitle.textContent = 'データ詳細 / 編集';
+                fieldId.value = record.id;
+                fieldId.disabled = true; 
+                
+                // 【NEW】編集時は削除ボタンを通常表示
+                btnDelete.style.visibility = 'visible';
+                btnDelete.style.pointerEvents = 'auto';
+                
+                jsonEditorInstance.setValue(JSON.stringify(record, null, 4));
+            } else {
+                modalTitle.textContent = '新規データアイテムの追加';
+                fieldId.value = '';
+                fieldId.disabled = false;
+
+                // 【NEW】新規作成時は削除ボタンの見た目だけを消し、レイアウト幅は維持
+                btnDelete.style.visibility = 'hidden';
+                btnDelete.style.pointerEvents = 'none';
+
+                const initialTemplate = {
+                    id: "",
+                    name: "",
+                    role: roles[0],
+                    age: 30,
+                    custom_attribute: "必要に応じて独自のJSONキーを定義可能"
+                };
+                jsonEditorInstance.setValue(JSON.stringify(initialTemplate, null, 4));
+            }
+
+            // モーダルオープン時の描画崩れ対策
+            setTimeout(() => { jsonEditorInstance.refresh(); }, 50);
+        }
+
+        function closeModal() {
+            modalOverlay.style.display = 'none';
+            currentTargetRecord = null;
+        }
+
+        document.getElementById('btnCloseModal').addEventListener('click', closeModal);
+        document.getElementById('btnCancelModal').addEventListener('click', closeModal);
+        modalOverlay.addEventListener('click', (e) => {
+            if (e.target === modalOverlay) closeModal();
+        });
+
+        document.getElementById('btnOpenCreateModal').addEventListener('click', () => {
+            openModal(null);
+        });
+
+        // 保存処理 (Upsert)
+        document.getElementById('btnSaveRecord').addEventListener('click', () => {
+            try {
+                const updatedPayload = JSON.parse(jsonEditorInstance.getValue());
+                
+                if (!fieldId.disabled) {
+                    if (!fieldId.value.trim()) {
+                        alert('IDを入力してください。');
+                        return;
+                    }
+                    updatedPayload.id = fieldId.value.trim();
+                } else if (currentTargetRecord) {
+                    updatedPayload.id = currentTargetRecord.id;
+                }
+
+                if (currentTargetRecord) {
+                    const index = MOCK_SERVER_DATABASE.findIndex(item => item.id === currentTargetRecord.id);
+                    if (index !== -1) {
+                        MOCK_SERVER_DATABASE[index] = updatedPayload;
+                    }
+                    alert('データを正常に更新しました。');
+                } else {
+                    const isExist = MOCK_SERVER_DATABASE.some(item => item.id === updatedPayload.id);
+                    if (isExist) {
+                        alert(`エラー: ID "${updatedPayload.id}" は既に存在します。`);
+                        return;
+                    }
+                    MOCK_SERVER_DATABASE.unshift(updatedPayload);
+                    alert('新規データを追加しました。');
+                }
+
+                closeModal();
+                table.load(true); 
+            } catch (err) {
+                alert('JSONのパースに失敗しました。エディタの左側に出現するエラーマーカーを確認してください。\n' + err.message);
+            }
+        });
+
+        // 削除処理
+        btnDelete.addEventListener('click', () => {
+            if (!currentTargetRecord) return;
+            
+            if (confirm(`ID: ${currentTargetRecord.id} のレコードを完全に削除しますか？`)) {
+                MOCK_SERVER_DATABASE = MOCK_SERVER_DATABASE.filter(item => item.id !== currentTargetRecord.id);
+                alert('データを削除しました。');
+                closeModal();
+                table.load(true); 
+            }
+        });
+    </script>
+</body>
+</html>

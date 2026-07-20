@@ -5,6 +5,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>DBクライアントシステム - フル機能修正版</title>
     <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/codemirror.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/theme/dracula.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/addon/lint/lint.min.css">
 </head>
 <body>
 
@@ -57,6 +60,12 @@
                 <section class="search-result-area">
                     <div class="result-header-row">
                         <h2 class="result-title" id="resultGridTitle">Result: (クエリ未実行)</h2>
+                        <div class="result-actions">
+                            <button type="button" class="btn-secondary-action" id="btnExportJson">📥 エクスポート</button>
+                            <button type="button" class="btn-secondary-action" id="btnImportJson">📤 インポート</button>
+                            <input type="file" id="fileImportSelector" accept=".json" style="display: none;">
+                            <button type="button" class="btn-create" id="btnOpenCreateModal">+ 新規追加</button>
+                        </div>
                     </div>
                     
                     <div class="table-wrapper" id="scrollContainer">

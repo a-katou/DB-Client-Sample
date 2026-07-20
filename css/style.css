@@ -437,7 +437,8 @@ html, body {
     z-index: 10;                 
 }
 .flex-tbody { display: flex; flex-direction: column; }
-.flex-tr { display: flex; width: 100%; }
+.flex-tr { display: flex; width: 100%; cursor: pointer; }
+.flex-tr:hover .flex-td { background-color: #f8fafc; }
 
 .flex-th, .flex-td {
     padding: 6px 10px;
@@ -457,14 +458,12 @@ html, body {
     color: #475569;
     font-weight: 600;
     position: relative;
-    cursor: grab;
+    cursor: pointer;
     font-size: 13px;
 }
-.flex-th:active { cursor: grabbing; }
-.flex-th.is-dragging { opacity: 0.4; background-color: #cbd5e1; }
-.flex-th.drag-over { border-left: 3px solid #2563eb; background-color: #eff6ff; }
-
 .flex-td { background: #fff; font-size: 13px; }
+.flex-th.is-dragging { cursor: grabbing !important; background-color: #f1f5f9 !important; opacity: 0.7; }
+.flex-table.move-active, .flex-table.move-active .flex-th, .flex-table.move-active .flex-td { cursor: grabbing !important; }
 
 /* 列幅変更リサイザー */
 .resizer {
@@ -485,4 +484,34 @@ html, body {
     background: #fff;
     border-top: 1px solid #e5e7eb;
     border-bottom: 1px solid #e5e7eb;
+}
+
+.btn-create {
+    padding: 4px 14px;
+    background-color: #10b981;
+    color: white;
+    border: none;
+    border-radius: 4px;
+    font-size: 13px;
+    cursor: pointer;
+    font-weight: 500;
+    box-shadow: 0 2px 4px rgba(16,185,129,0.2);
+}
+.btn-create:hover { background-color: #059669; }
+
+.btn-secondary-action {
+    padding: 4px 12px;
+    background-color: #ffffff;
+    color: #4b5563;
+    border: 1px solid #d1d5db;
+    border-radius: 4px;
+    font-size: 13px;
+    cursor: pointer;
+    font-weight: 500;
+    transition: background 0.1s, color 0.1s;
+}
+.btn-secondary-action:hover {
+    background-color: #f9fafb;
+    color: #1f2937;
+    border-color: #9ca3af;
 }
